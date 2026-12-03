@@ -28,7 +28,7 @@
             <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 font-extrabold text-sm shadow">FE</span>
             <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">철판·브라켓 원가 견적 계산기</h1>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">SS275 · SS400 · 포스맥 · STS304 중량, 원자재 소요량, 가공비 &amp; 마진율별 견적</p>
+          <p class="text-xs text-slate-400 mt-0.5">SS275 · SS400 · 포스맥 · STS304 중량, 원자재 소요량, 가공비·물류비 &amp; 마진율별 견적</p>
         </div>
 
         <div class="flex lg:hidden items-center gap-2">
@@ -332,7 +332,7 @@
             <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">3</span>
             중량 및 원가 / 마진율별 견적 결과
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">1개당 중량과 공정별 원가 구성, 마진율 10%·15%·20% 적용 단가 및 총액입니다.</p>
+          <p class="text-xs text-slate-500 mt-0.5">1개당 중량과 공정별 원가·물류비 구성, 마진율 10%·15%·20% 적용 단가 및 총액입니다.</p>
         </div>
         <div id="weightSummaryBadge" class="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
           정미 0.00kg · 투입 0.00kg
@@ -345,7 +345,7 @@
           <span class="text-xs font-bold text-slate-300">1개당 공정별 제조 원가 구성</span>
           <span id="unitCostTotalHighlight" class="text-lg font-extrabold text-amber-300">원가 0원 / 개</span>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
           <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70">
             <div class="text-slate-400 mb-1">원자재비</div>
             <div id="costMaterial" class="text-sm font-extrabold text-white">0원</div>
@@ -362,9 +362,13 @@
             <div class="text-slate-400 mb-1">용접비</div>
             <div id="costWeld" class="text-sm font-extrabold text-white">0원</div>
           </div>
-          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70 col-span-2 sm:col-span-1">
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70">
             <div class="text-slate-400 mb-1">도금비</div>
             <div id="costPlating" class="text-sm font-extrabold text-white">0원</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-cyan-700/60">
+            <div class="text-cyan-300 mb-1">물류비 (자사 1t)</div>
+            <div id="costLogistics" class="text-sm font-extrabold text-cyan-200">0원</div>
           </div>
         </div>
       </div>
@@ -440,7 +444,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
           <div class="text-xs font-extrabold text-slate-800">원자재 kg당 단가</div>
           <div>
@@ -496,614 +500,490 @@
             <input id="rateElectroZinc" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
           </div>
         </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-800">물류 기준 (자사 1t · 10km)</div>
+          <div>
+            <label for="rateLogisticsLeg" class="block text-[11px] font-semibold text-slate-600 mb-1">편도 1구간 실비 (원/구간)</label>
+            <input id="rateLogisticsLeg" type="number" min="0" step="500" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed pt-1">
+            상·하차 합산 30분·주행 10km 기준 보수적 15,000원. 절곡+도금 3구간, 절곡/도금 각 2구간, 자사 레이저 단독 0구간 자동 적용.
+          </p>
+        </div>
       </div>
     </section>
   </main>
 
   <script>
-    // 재질별 표준 두께 목록 (SS275/SS400은 11, 13, 17T 제외 / 포스맥 2,3,4,6T)
-    const THICKNESS_OPTIONS = {
-      SS275: [2, 2.3, 3, 3.2, 4, 4.5, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 19, 20],
-      SS400: [2, 2.3, 3, 3.2, 4, 4.5, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 19, 20],
-      POSMAC: [2, 3, 4, 6],
-      STS304: [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 20]
-    };
-
+    const DENSITY = 7.85; // g/cm³ = kg/dm³ (mm³ * 7.85 / 1e6 = kg)
+    const THICKNESS_OPTIONS = [1.2, 1.5, 1.6, 2.0, 2.3, 3.0, 3.2, 4.0, 4.5, 5.0, 6.0, 8.0, 9.0, 10.0, 12.0, 15.0, 16.0, 19.0, 20.0, 22.0, 25.0];
     const DEFAULT_RATES = {
       rateSs: 900,
       ratePosmac: 1400,
       rateSts: 3850,
       rateLaserPerM: 450,
-      ratePierce: 50,
+      ratePierce: 100,
       rateLaserFixed: 0,
       rateBend: 300,
       rateWeldPerMm: 5.5,
-      rateHotDip: 900,
-      rateElectroZinc: 200
+      rateHotDip: 1000,
+      rateElectroZinc: 300,
+      rateLogisticsLeg: 15000
     };
 
-    const STORAGE_KEY_RATES = 'steel_estimator_rates_v2';
-    const STORAGE_KEY_API = 'steel_estimator_gemini_key_v2';
+    const STORAGE_KEY_RATES = 'fe_cost_calc_rates_v1';
+    const STORAGE_KEY_API = 'fe_cost_calc_gemini_key_v1';
+    const GEMINI_MODEL = 'gemini-3-flash-preview';
 
-    let uploadedBase64 = '';
-    let uploadedMimeType = '';
-    let latestQuoteSummaryText = '';
+    let uploadedImageBase64 = null;
+    let uploadedImageMimeType = null;
+    let lastQuoteSummaryText = '';
 
-    function showToast(message, isError = false) {
-      const box = document.getElementById('toastBox');
-      const icon = document.getElementById('toastIcon');
-      const text = document.getElementById('toastText');
-      if (!box || !icon || !text) return;
+    const $ = (id) => document.getElementById(id);
 
-      text.textContent = message;
+    function formatWon(num) {
+      return `${Math.round(Number(num) || 0).toLocaleString('ko-KR')}원`;
+    }
+
+    function formatNum(num, digits = 2) {
+      return Number(num || 0).toLocaleString('ko-KR', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function showToast(msg, isError = false) {
+      const box = $('toastBox');
+      const icon = $('toastIcon');
+      const text = $('toastText');
+      text.textContent = msg;
       icon.className = `w-2.5 h-2.5 rounded-full shrink-0 ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
       box.classList.remove('hidden');
-
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => {
-        box.classList.add('hidden');
-      }, 3200);
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => box.classList.add('hidden'), 3000);
     }
 
-    function setAiStatus(message, type = 'info') {
-      const el = document.getElementById('aiStatusBox');
-      if (!el) return;
-      el.classList.remove('hidden', 'bg-blue-50', 'text-blue-800', 'border-blue-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-      if (type === 'error') {
-        el.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
-      } else if (type === 'success') {
-        el.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-      } else {
-        el.classList.add('bg-blue-50', 'text-blue-800', 'border-blue-200');
-      }
-      el.textContent = message;
-    }
-
-    function updateApiBadge() {
-      const input = document.getElementById('geminiApiKey');
-      const badge = document.getElementById('apiStatusBadge');
-      if (!input || !badge) return;
-
-      const cleaned = input.value.replace(/\s+/g, '');
-      if (cleaned !== input.value) {
-        input.value = cleaned;
-      }
-
-      if (!cleaned) {
-        badge.textContent = 'API 미설정';
-        badge.className = 'text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-200 text-slate-600 shrink-0';
-        return;
-      }
-
-      const validFormat = /^(AIza|AQ\.)[A-Za-z0-9\-_]{10,}$/.test(cleaned);
-      if (validFormat) {
-        badge.textContent = 'API 준비됨';
-        badge.className = 'text-[11px] font-bold px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0';
-      } else {
-        badge.textContent = '키 형식 확인';
-        badge.className = 'text-[11px] font-bold px-2 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0';
-      }
-    }
-
-    function populateThicknessSelect(preferredThickness = null) {
-      const mat = document.getElementById('materialSelect').value;
-      const select = document.getElementById('thicknessSelect');
-      const list = THICKNESS_OPTIONS[mat] || THICKNESS_OPTIONS.SS275;
-      const currentVal = preferredThickness !== null ? Number(preferredThickness) : Number(select.value);
-
-      select.innerHTML = '';
-      list.forEach((t) => {
+    function initThicknessSelect() {
+      const sel = $('thicknessSelect');
+      sel.innerHTML = '';
+      THICKNESS_OPTIONS.forEach((t) => {
         const opt = document.createElement('option');
-        opt.value = String(t);
+        opt.value = t;
         opt.textContent = `${t}T (${t}mm)`;
-        select.appendChild(opt);
+        if (t === 12) opt.selected = true;
+        sel.appendChild(opt);
       });
-
-      if (list.includes(currentVal)) {
-        select.value = String(currentVal);
-      } else if (list.includes(6)) {
-        select.value = '6';
-      } else {
-        select.value = String(list[0]);
-      }
     }
 
-    function updateShapeInputs() {
-      const shape = document.getElementById('shapeSelect').value;
-      document.getElementById('dimRectGroup').classList.toggle('hidden', shape !== 'rect');
-      document.getElementById('dimRectGroup').classList.toggle('grid', shape === 'rect');
-
-      document.getElementById('dimTrapGroup').classList.toggle('hidden', shape !== 'trapezoid');
-      document.getElementById('dimTrapGroup').classList.toggle('grid', shape === 'trapezoid');
-
-      document.getElementById('dimCircleGroup').classList.toggle('hidden', shape !== 'circle');
-      document.getElementById('dimCustomGroup').classList.toggle('hidden', shape !== 'custom_area');
-    }
-
-    function getRatesFromInputs() {
-      const rates = {};
-      Object.keys(DEFAULT_RATES).forEach((key) => {
-        const val = parseFloat(document.getElementById(key).value);
-        rates[key] = Number.isFinite(val) && val >= 0 ? val : DEFAULT_RATES[key];
-      });
-      return rates;
-    }
-
-    function saveRatesToStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEY_RATES, JSON.stringify(getRatesFromInputs()));
-      } catch (e) {}
-    }
-
-    function loadRatesFromStorage() {
+    function loadRates() {
       let saved = {};
       try {
         saved = JSON.parse(localStorage.getItem(STORAGE_KEY_RATES) || '{}');
-      } catch (e) {
+      } catch (_) {
         saved = {};
       }
       const merged = { ...DEFAULT_RATES, ...saved };
-      Object.keys(DEFAULT_RATES).forEach((key) => {
-        const el = document.getElementById(key);
-        if (el) el.value = merged[key];
+      Object.entries(merged).forEach(([key, val]) => {
+        if ($(key)) $(key).value = val;
       });
     }
 
-    function resetDefaultRates() {
+    function saveRates() {
+      const current = {};
       Object.keys(DEFAULT_RATES).forEach((key) => {
-        const el = document.getElementById(key);
-        if (el) el.value = DEFAULT_RATES[key];
+        current[key] = Math.max(0, parseFloat($(key)?.value) || 0);
       });
-      saveRatesToStorage();
-      recalculate();
+      localStorage.setItem(STORAGE_KEY_RATES, JSON.stringify(current));
+      return current;
+    }
+
+    function resetRatesToDefault() {
+      localStorage.removeItem(STORAGE_KEY_RATES);
+      Object.entries(DEFAULT_RATES).forEach(([key, val]) => {
+        if ($(key)) $(key).value = val;
+      });
+      calculateAll();
       showToast('단가 기준을 기본값으로 초기화했습니다.');
     }
 
-    function numVal(id, fallback = 0) {
-      const v = parseFloat(document.getElementById(id).value);
-      return Number.isFinite(v) ? v : fallback;
+    function updateApiBadge() {
+      const key = ($('geminiApiKey').value || '').trim();
+      const badge = $('apiStatusBadge');
+      if (key.length >= 10) {
+        badge.textContent = 'API 설정됨';
+        badge.className = 'text-[11px] font-semibold px-2 py-1 rounded-md bg-emerald-100 text-emerald-800 shrink-0';
+      } else {
+        badge.textContent = 'API 미설정';
+        badge.className = 'text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-200 text-slate-600 shrink-0';
+      }
     }
 
-    // 단공(원형 홀) 및 장공(슬롯 홀) 기하 계산
-    function calcHolesMetrics() {
-      const r1Cnt = Math.max(0, Math.floor(numVal('holeRound1Count', 0)));
-      const r1Dia = Math.max(0, numVal('holeRound1Dia', 0));
-      const r2Cnt = Math.max(0, Math.floor(numVal('holeRound2Count', 0)));
-      const r2Dia = Math.max(0, numVal('holeRound2Dia', 0));
+    function toggleShapeInputs() {
+      const shape = $('shapeSelect').value;
+      $('dimRectGroup').classList.toggle('hidden', shape !== 'rect');
+      $('dimRectGroup').classList.toggle('grid', shape === 'rect');
 
-      const s1Cnt = Math.max(0, Math.floor(numVal('holeSlot1Count', 0)));
-      const s1W = Math.max(0, numVal('holeSlot1Width', 0));
-      const s1L = Math.max(0, numVal('holeSlot1Len', 0));
+      $('dimTrapGroup').classList.toggle('hidden', shape !== 'trapezoid');
+      $('dimTrapGroup').classList.toggle('grid', shape === 'trapezoid');
 
-      const s2Cnt = Math.max(0, Math.floor(numVal('holeSlot2Count', 0)));
-      const s2W = Math.max(0, numVal('holeSlot2Width', 0));
-      const s2L = Math.max(0, numVal('holeSlot2Len', 0));
+      $('dimCircleGroup').classList.toggle('hidden', shape !== 'circle');
+      $('dimCircleGroup').classList.toggle('block', shape === 'circle');
 
-      let areaMm2 = 0;
-      let perimeterMm = 0;
-      let pierceCount = 0;
-
-      // 단공 #1
-      if (r1Cnt > 0 && r1Dia > 0) {
-        const r = r1Dia / 2;
-        areaMm2 += r1Cnt * Math.PI * r * r;
-        perimeterMm += r1Cnt * Math.PI * r1Dia;
-        pierceCount += r1Cnt;
-      }
-
-      // 단공 #2
-      if (r2Cnt > 0 && r2Dia > 0) {
-        const r = r2Dia / 2;
-        areaMm2 += r2Cnt * Math.PI * r * r;
-        perimeterMm += r2Cnt * Math.PI * r2Dia;
-        pierceCount += r2Cnt;
-      }
-
-      // 장공 #1 (직선부 길이 = max(길이 - 폭, 0), 양끝 반원 합 = 지름 폭의 원)
-      if (s1Cnt > 0 && s1W > 0 && s1L > 0) {
-        const w = Math.min(s1W, s1L);
-        const l = Math.max(s1W, s1L);
-        const straight = Math.max(0, l - w);
-        const slotArea = w * straight + Math.PI * (w / 2) * (w / 2);
-        const slotPerim = 2 * straight + Math.PI * w;
-        areaMm2 += s1Cnt * slotArea;
-        perimeterMm += s1Cnt * slotPerim;
-        pierceCount += s1Cnt;
-      }
-
-      // 장공 #2
-      if (s2Cnt > 0 && s2W > 0 && s2L > 0) {
-        const w = Math.min(s2W, s2L);
-        const l = Math.max(s2W, s2L);
-        const straight = Math.max(0, l - w);
-        const slotArea = w * straight + Math.PI * (w / 2) * (w / 2);
-        const slotPerim = 2 * straight + Math.PI * w;
-        areaMm2 += s2Cnt * slotArea;
-        perimeterMm += s2Cnt * slotPerim;
-        pierceCount += s2Cnt;
-      }
-
-      return {
-        areaMm2,
-        perimeterMm,
-        pierceCount,
-        totalHoles: r1Cnt + r2Cnt + s1Cnt + s2Cnt
-      };
+      $('dimCustomGroup').classList.toggle('hidden', shape !== 'custom_area');
+      $('dimCustomGroup').classList.toggle('block', shape === 'custom_area');
     }
 
     function getThicknessFactor(t) {
-      if (t <= 2) return 1.0;
-      if (t <= 3) return 1.12;
-      if (t <= 4) return 1.24;
-      if (t <= 6) return 1.428;
-      if (t <= 9) return 1.75;
-      if (t <= 10) return 1.92;
-      if (t <= 12) return 2.15;
-      if (t <= 16) return 2.55;
-      return 3.0;
+      if (t <= 1.5) return 1.0;
+      if (t <= 3.0) return 1.35;
+      if (t <= 6.0) return 1.95;
+      if (t <= 10.0) return 2.65;
+      if (t <= 15.0) return 3.2;
+      return 3.9;
     }
 
-    function formatWon(n) {
-      return `${Math.round(n).toLocaleString('ko-KR')}원`;
+    // 삼각 동선(자사 레이저 -> 외주 절곡 -> 외주 도금 -> 자사) 구간 수 계산
+    function getLogisticsLegs(bendCount, platingType) {
+      const hasBend = bendCount > 0;
+      const hasPlating = platingType !== 'none';
+      if (hasBend && hasPlating) return 3;
+      if (hasBend || hasPlating) return 2;
+      return 0;
     }
 
-    function recalculate() {
-      try {
-        const material = document.getElementById('materialSelect').value;
-        const thicknessMm = Math.max(0.5, numVal('thicknessSelect', 6));
-        const shape = document.getElementById('shapeSelect').value;
-        const lossRate = Math.max(0, Math.min(90, numVal('lossRate', 15)));
-        const orderQty = Math.max(1, Math.floor(numVal('orderQty', 100)));
-        const bendCount = Math.max(0, Math.floor(numVal('bendCount', 0)));
-        const weldLengthMm = Math.max(0, numVal('weldLengthMm', 0));
-        const platingType = document.getElementById('platingType').value;
-        const rates = getRatesFromInputs();
+    function calculateAll() {
+      const rates = saveRates();
+      const qty = Math.max(1, Math.floor(parseFloat($('orderQty').value) || 1));
+      document.querySelectorAll('.qty-label').forEach((el) => {
+        el.textContent = qty.toLocaleString('ko-KR');
+      });
 
-        let outerAreaMm2 = 0;
-        let outerPerimeterMm = 0;
-        let netAreaMm2 = 0;
+      const material = $('materialSelect').value;
+      const thickness = Math.max(0.1, parseFloat($('thicknessSelect').value) || 1);
+      const shape = $('shapeSelect').value;
+      const lossRate = Math.min(90, Math.max(0, parseFloat($('lossRate').value) || 0));
 
-        if (shape === 'rect') {
-          const w = Math.max(1, numVal('rectWidth', 230));
-          const h = Math.max(1, numVal('rectHeight', 150));
-          outerAreaMm2 = w * h;
-          outerPerimeterMm = 2 * (w + h);
-          const holes = calcHolesMetrics();
-          netAreaMm2 = Math.max(1, outerAreaMm2 - holes.areaMm2);
-        } else if (shape === 'trapezoid') {
-          const base = Math.max(1, numVal('trapBase', 200));
-          const h1 = Math.max(1, numVal('trapH1', 368));
-          const h2 = Math.max(1, numVal('trapH2', 403));
-          outerAreaMm2 = ((h1 + h2) / 2) * base;
-          const slant = Math.hypot(base, h2 - h1);
-          outerPerimeterMm = h1 + h2 + base + slant;
-          const holes = calcHolesMetrics();
-          netAreaMm2 = Math.max(1, outerAreaMm2 - holes.areaMm2);
-        } else if (shape === 'circle') {
-          const dia = Math.max(1, numVal('circleDia', 18));
-          const r = dia / 2;
-          outerAreaMm2 = Math.PI * r * r;
-          outerPerimeterMm = Math.PI * dia;
-          const holes = calcHolesMetrics();
-          netAreaMm2 = Math.max(1, outerAreaMm2 - holes.areaMm2);
-        } else {
-          netAreaMm2 = Math.max(1, numVal('customAreaMm2', 32977));
-          outerAreaMm2 = netAreaMm2;
-          const approxSide = Math.sqrt(netAreaMm2);
-          outerPerimeterMm = 4 * approxSide;
-        }
+      let grossAreaMm2 = 0;
+      let outerPerimeterMm = 0;
 
-        const holes = calcHolesMetrics();
-        const totalCutLengthM = (outerPerimeterMm + (shape === 'custom_area' ? 0 : holes.perimeterMm)) / 1000;
-        const totalPierces = Math.max(1, (shape === 'custom_area' ? 0 : holes.pierceCount) + (outerPerimeterMm > 0 ? 1 : 0));
-
-        // 중량 계산 (비중 7.85 g/cm³ = kg/1,000,000 mm³)
-        const specificGravity = 7.85;
-        const netVolumeMm3 = netAreaMm2 * thicknessMm;
-        const unitNetWeightKg = (netVolumeMm3 * specificGravity) / 1e6;
-        const unitInputWeightKg = unitNetWeightKg * (1 + lossRate / 100);
-
-        // 재질별 단가 선택
-        let matRatePerKg = rates.rateSs;
-        if (material === 'POSMAC') matRatePerKg = rates.ratePosmac;
-        else if (material === 'STS304') matRatePerKg = rates.rateSts;
-
-        // 공정별 1개 원가 계산
-        const materialCost = unitInputWeightKg * matRatePerKg;
-
-        let laserCost = 0;
-        if (rates.rateLaserFixed > 0) {
-          laserCost = rates.rateLaserFixed;
-        } else {
-          const rawLaser = (totalCutLengthM * rates.rateLaserPerM) + (totalPierces * rates.ratePierce);
-          laserCost = Math.max(200, rawLaser * getThicknessFactor(thicknessMm));
-        }
-
-        const bendCost = bendCount * rates.rateBend;
-        const weldCost = weldLengthMm * rates.rateWeldPerMm;
-
-        let platingCost = 0;
-        if (platingType === 'hot_dip') {
-          platingCost = unitNetWeightKg * rates.rateHotDip;
-        } else if (platingType === 'electro_zinc') {
-          platingCost = unitNetWeightKg * rates.rateElectroZinc;
-        }
-
-        const unitBaseCost = materialCost + laserCost + bendCost + weldCost + platingCost;
-        const price10 = unitBaseCost * 1.10;
-        const price15 = unitBaseCost * 1.15;
-        const price20 = unitBaseCost * 1.20;
-
-        // 화면 갱신
-        document.querySelectorAll('.qty-label').forEach((el) => {
-          el.textContent = orderQty.toLocaleString('ko-KR');
-        });
-
-        document.getElementById('weightSummaryBadge').textContent =
-          `정미 ${unitNetWeightKg.toFixed(2)}kg · 투입 ${unitInputWeightKg.toFixed(2)}kg (총 ${(unitInputWeightKg * orderQty).toFixed(1)}kg)`;
-
-        document.getElementById('unitCostTotalHighlight').textContent = `원가 ${formatWon(unitBaseCost)} / 개`;
-        document.getElementById('costMaterial').textContent = formatWon(materialCost);
-        document.getElementById('costLaser').textContent = formatWon(laserCost);
-        document.getElementById('costBend').textContent = formatWon(bendCost);
-        document.getElementById('costWeld').textContent = formatWon(weldCost);
-        document.getElementById('costPlating').textContent = formatWon(platingCost);
-
-        document.getElementById('unitPriceBase').textContent = formatWon(unitBaseCost);
-        document.getElementById('totalPriceBase').textContent = formatWon(unitBaseCost * orderQty);
-
-        document.getElementById('unitPrice10').textContent = formatWon(price10);
-        document.getElementById('totalPrice10').textContent = formatWon(price10 * orderQty);
-
-        document.getElementById('unitPrice15').textContent = formatWon(price15);
-        document.getElementById('totalPrice15').textContent = formatWon(price15 * orderQty);
-
-        document.getElementById('unitPrice20').textContent = formatWon(price20);
-        document.getElementById('totalPrice20').textContent = formatWon(price20 * orderQty);
-
-        const platingName = platingType === 'hot_dip' ? '용융아연도금' : platingType === 'electro_zinc' ? '전기아연도금' : '없음';
-        document.getElementById('detailMetricText').innerHTML =
-          `<strong>산출 요약:</strong> ${material} ${thicknessMm}T | 정미단면적 <strong>${Math.round(netAreaMm2).toLocaleString('ko-KR')} mm²</strong> | ` +
-          `홀 ${holes.totalHoles}개 (피어싱 ${totalPierces}회, 총 절단길이 ${totalCutLengthM.toFixed(2)}m) | ` +
-          `절곡 ${bendCount}회 · 용접 ${weldLengthMm}mm · 도금(${platingName}) | ` +
-          `단가기준: 원자재 ${matRatePerKg.toLocaleString('ko-KR')}원/kg, 로스 ${lossRate}%`;
-
-        latestQuoteSummaryText = [
-          `[견적 요약] ${material} ${thicknessMm}T | 수량 ${orderQty}개`,
-          `- 1개 중량: 정미 ${unitNetWeightKg.toFixed(2)}kg / 투입 ${unitInputWeightKg.toFixed(2)}kg`,
-          `- 1개 원가: ${formatWon(unitBaseCost)} (총액 ${formatWon(unitBaseCost * orderQty)})`,
-          `- 마진 10%: ${formatWon(price10)} / 개 (총액 ${formatWon(price10 * orderQty)})`,
-          `- 마진 15%: ${formatWon(price15)} / 개 (총액 ${formatWon(price15 * orderQty)})`,
-          `- 마진 20%: ${formatWon(price20)} / 개 (총액 ${formatWon(price20 * orderQty)})`
-        ].join('\n');
-      } catch (err) {
-        console.error(err);
+      if (shape === 'rect') {
+        const w = Math.max(0, parseFloat($('rectWidth').value) || 0);
+        const h = Math.max(0, parseFloat($('rectHeight').value) || 0);
+        grossAreaMm2 = w * h;
+        outerPerimeterMm = 2 * (w + h);
+      } else if (shape === 'trapezoid') {
+        const base = Math.max(0, parseFloat($('trapBase').value) || 0);
+        const h1 = Math.max(0, parseFloat($('trapH1').value) || 0);
+        const h2 = Math.max(0, parseFloat($('trapH2').value) || 0);
+        grossAreaMm2 = ((h1 + h2) / 2) * base;
+        const slant = Math.hypot(base, Math.abs(h2 - h1));
+        outerPerimeterMm = base + h1 + h2 + slant;
+      } else if (shape === 'circle') {
+        const d = Math.max(0, parseFloat($('circleDia').value) || 0);
+        const r = d / 2;
+        grossAreaMm2 = Math.PI * r * r;
+        outerPerimeterMm = Math.PI * d;
+      } else {
+        const customArea = Math.max(0, parseFloat($('customAreaMm2').value) || 0);
+        grossAreaMm2 = customArea;
+        outerPerimeterMm = 4 * Math.sqrt(Math.max(0, customArea));
       }
-    }
 
-    function copyQuoteSummary() {
-      if (!latestQuoteSummaryText) recalculate();
-      const ta = document.createElement('textarea');
-      ta.value = latestQuoteSummaryText;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('견적 요약이 클립보드에 복사되었습니다.');
-      } catch (e) {
-        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', true);
+      // 단공 2종
+      const r1Count = Math.max(0, Math.floor(parseFloat($('holeRound1Count').value) || 0));
+      const r1Dia = Math.max(0, parseFloat($('holeRound1Dia').value) || 0);
+      const r2Count = Math.max(0, Math.floor(parseFloat($('holeRound2Count').value) || 0));
+      const r2Dia = Math.max(0, parseFloat($('holeRound2Dia').value) || 0);
+
+      // 장공 2종 (폭 W, 전체 길이 L의 캡슐형 슬롯 기준)
+      const s1Count = Math.max(0, Math.floor(parseFloat($('holeSlot1Count').value) || 0));
+      const s1W = Math.max(0, parseFloat($('holeSlot1Width').value) || 0);
+      const s1L = Math.max(0, parseFloat($('holeSlot1Len').value) || 0);
+      const s2Count = Math.max(0, Math.floor(parseFloat($('holeSlot2Count').value) || 0));
+      const s2W = Math.max(0, parseFloat($('holeSlot2Width').value) || 0);
+      const s2L = Math.max(0, parseFloat($('holeSlot2Len').value) || 0);
+
+      function slotMetrics(count, w, l) {
+        if (count <= 0 || w <= 0 || l <= 0) return { area: 0, perim: 0, holes: 0 };
+        const effLen = Math.max(w, l);
+        const straight = Math.max(0, effLen - w);
+        const r = w / 2;
+        const areaPerHole = straight * w + Math.PI * r * r;
+        const perimPerHole = 2 * straight + Math.PI * w;
+        return {
+          area: count * areaPerHole,
+          perim: count * perimPerHole,
+          holes: count
+        };
       }
-      document.body.removeChild(ta);
+
+      const r1Area = r1Count > 0 && r1Dia > 0 ? r1Count * Math.PI * Math.pow(r1Dia / 2, 2) : 0;
+      const r2Area = r2Count > 0 && r2Dia > 0 ? r2Count * Math.PI * Math.pow(r2Dia / 2, 2) : 0;
+      const r1Perim = r1Count > 0 && r1Dia > 0 ? r1Count * Math.PI * r1Dia : 0;
+      const r2Perim = r2Count > 0 && r2Dia > 0 ? r2Count * Math.PI * r2Dia : 0;
+
+      const s1 = slotMetrics(s1Count, s1W, s1L);
+      const s2 = slotMetrics(s2Count, s2W, s2L);
+
+      const holeAreaTotal = r1Area + r2Area + s1.area + s2.area;
+      const holePerimTotal = r1Perim + r2Perim + s1.perim + s2.perim;
+      const holeCountTotal =
+        (r1Count > 0 && r1Dia > 0 ? r1Count : 0) +
+        (r2Count > 0 && r2Dia > 0 ? r2Count : 0) +
+        s1.holes +
+        s2.holes;
+
+      const netAreaMm2 = Math.max(0, grossAreaMm2 - holeAreaTotal);
+      const netWeightKg = (netAreaMm2 * thickness * DENSITY) / 1e6;
+      const inputWeightKg = netWeightKg * (1 + lossRate / 100);
+
+      // 1. 원자재비
+      const matRateKg =
+        material === 'STS304' ? rates.rateSts :
+        material === 'POSMAC' ? rates.ratePosmac :
+        rates.rateSs;
+      const costMaterial = inputWeightKg * matRateKg;
+
+      // 2. 레이저 가공비
+      const totalCutLengthM = (outerPerimeterMm + holePerimTotal) / 1000;
+      const pierceCount = (outerPerimeterMm > 0 ? 1 : 0) + holeCountTotal;
+      const tFactor = getThicknessFactor(thickness);
+      const costLaser =
+        rates.rateLaserFixed > 0
+          ? rates.rateLaserFixed
+          : totalCutLengthM * rates.rateLaserPerM * tFactor + pierceCount * rates.ratePierce * Math.min(1.6, 0.85 + tFactor * 0.12);
+
+      // 3. 절곡비
+      const bendCount = Math.max(0, Math.floor(parseFloat($('bendCount').value) || 0));
+      const costBend = bendCount * rates.rateBend;
+
+      // 4. 용접비
+      const weldLengthMm = Math.max(0, parseFloat($('weldLengthMm').value) || 0);
+      const costWeld = weldLengthMm * rates.rateWeldPerMm;
+
+      // 5. 도금비
+      const platingType = $('platingType').value;
+      const platingRateKg =
+        platingType === 'hot_dip' ? rates.rateHotDip :
+        platingType === 'electro_zinc' ? rates.rateElectroZinc :
+        0;
+      const costPlating = netWeightKg * platingRateKg;
+
+      // 6. 물류비 (자사 1t 트럭, 편도 10km 내외 + 상·하차 합산 30분 기준, 삼각 동선 구간 수 자동 적용)
+      const logisticsLegs = getLogisticsLegs(bendCount, platingType);
+      const totalLogisticsCost = logisticsLegs * rates.rateLogisticsLeg;
+      const costLogistics = totalLogisticsCost / qty;
+
+      const unitCost = costMaterial + costLaser + costBend + costWeld + costPlating + costLogistics;
+
+      const pBase = unitCost;
+      const p10 = unitCost / (1 - 0.10);
+      const p15 = unitCost / (1 - 0.15);
+      const p20 = unitCost / (1 - 0.20);
+
+      $('weightSummaryBadge').textContent = `정미 ${formatNum(netWeightKg, 3)}kg · 투입 ${formatNum(inputWeightKg, 3)}kg`;
+      $('unitCostTotalHighlight').textContent = `원가 ${formatWon(unitCost)} / 개`;
+
+      $('costMaterial').textContent = formatWon(costMaterial);
+      $('costLaser').textContent = formatWon(costLaser);
+      $('costBend').textContent = formatWon(costBend);
+      $('costWeld').textContent = formatWon(costWeld);
+      $('costPlating').textContent = formatWon(costPlating);
+      $('costLogistics').textContent = formatWon(costLogistics);
+
+      $('unitPriceBase').textContent = formatWon(pBase);
+      $('totalPriceBase').textContent = formatWon(pBase * qty);
+
+      $('unitPrice10').textContent = formatWon(p10);
+      $('totalPrice10').textContent = formatWon(p10 * qty);
+
+      $('unitPrice15').textContent = formatWon(p15);
+      $('totalPrice15').textContent = formatWon(p15 * qty);
+
+      $('unitPrice20').textContent = formatWon(p20);
+      $('totalPrice20').textContent = formatWon(p20 * qty);
+
+      const platingLabel =
+        platingType === 'hot_dip' ? '용융아연도금' :
+        platingType === 'electro_zinc' ? '전기아연도금' :
+        '없음';
+
+      const flowDesc =
+        logisticsLegs === 3 ? '자사→외주절곡→외주도금→자사 (3구간)' :
+        logisticsLegs === 2 ? '외주 왕복 (2구간)' :
+        '외주 이동 없음 (0구간)';
+
+      $('detailMetricText').innerHTML =
+        `<strong>산출 요약:</strong> ${material} ${thickness}T · 정미단면적 <strong>${formatNum(netAreaMm2, 0)} mm²</strong> ` +
+        `(외곽 ${formatNum(grossAreaMm2, 0)} mm² - 홀 ${holeCountTotal}개 ${formatNum(holeAreaTotal, 0)} mm²) · ` +
+        `총 절단길이 <strong>${formatNum(totalCutLengthM, 2)}m</strong> (피어싱 ${pierceCount}회) · ` +
+        `절곡 ${bendCount}회 · 용접 ${formatNum(weldLengthMm, 0)}mm · 도금(${platingLabel}) · ` +
+        `물류 <strong>${flowDesc}</strong> (총 ${formatWon(totalLogisticsCost)} ÷ ${qty}개 = 개당 ${formatWon(costLogistics)})`;
+
+      lastQuoteSummaryText = [
+        `[철판·브라켓 견적 요약]`,
+        `• 재질/두께: ${material} ${thickness}T (도금: ${platingLabel})`,
+        `• 수량: ${qty.toLocaleString('ko-KR')}개 | 정미중량: ${formatNum(netWeightKg, 3)}kg / 개 (투입: ${formatNum(inputWeightKg, 3)}kg / 개)`,
+        `• 1개당 원가: ${formatWon(unitCost)} (원자재 ${formatWon(costMaterial)} + 레이저 ${formatWon(costLaser)} + 절곡 ${formatWon(costBend)} + 용접 ${formatWon(costWeld)} + 도금 ${formatWon(costPlating)} + 물류 ${formatWon(costLogistics)})`,
+        `• 마진 10%: ${formatWon(p10)} / 개 (총 ${formatWon(p10 * qty)})`,
+        `• 마진 15%: ${formatWon(p15)} / 개 (총 ${formatWon(p15 * qty)})`,
+        `• 마진 20%: ${formatWon(p20)} / 개 (총 ${formatWon(p20 * qty)})`
+      ].join('\n');
     }
 
-    // 도면 이미지 처리 (파일 선택, 드래그앤드롭, 붙여넣기)
     function handleImageFile(file) {
       if (!file || !file.type.startsWith('image/')) {
-        showToast('이미지 파일(PNG, JPG, WEBP 등)을 선택해 주세요.', true);
+        showToast('이미지 파일(PNG, JPG, WEBP 등)만 업로드할 수 있습니다.', true);
         return;
       }
-
       const reader = new FileReader();
-      reader.onload = function (e) {
+      reader.onload = (e) => {
         const dataUrl = e.target.result;
-        if (typeof dataUrl !== 'string') return;
-        const parts = dataUrl.split(',');
-        if (parts.length < 2) return;
-
-        uploadedMimeType = file.type || 'image/png';
-        uploadedBase64 = parts[1];
-
-        const imgEl = document.getElementById('drawingPreview');
-        imgEl.src = dataUrl;
-        document.getElementById('uploadPlaceholder').classList.add('hidden');
-        document.getElementById('previewContainer').classList.remove('hidden');
-        setAiStatus('이미지가 등록되었습니다. "도면 AI 치수 판독하기" 버튼을 눌러 치수를 추출하세요.', 'info');
+        const matches = /^data:([^;]+);base64,(.+)$/.exec(dataUrl);
+        if (!matches) return;
+        uploadedImageMimeType = matches[1];
+        uploadedImageBase64 = matches[2];
+        $('drawingPreview').src = dataUrl;
+        $('uploadPlaceholder').classList.add('hidden');
+        $('previewContainer').classList.remove('hidden');
+        showToast('도면 이미지가 등록되었습니다.');
       };
       reader.readAsDataURL(file);
     }
 
-    function clearImageFile() {
-      uploadedBase64 = '';
-      uploadedMimeType = '';
-      const fileInput = document.getElementById('fileInput');
-      if (fileInput) fileInput.value = '';
-      document.getElementById('drawingPreview').src = '';
-      document.getElementById('previewContainer').classList.add('hidden');
-      document.getElementById('uploadPlaceholder').classList.remove('hidden');
-      document.getElementById('aiStatusBox').classList.add('hidden');
-    }
-
-    // Gemini API 호출 with exponential backoff
-    async function fetchWithRetry(url, payload, maxRetries = 3) {
-      let delay = 1000;
-      for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) return res;
-        if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
-          await new Promise((r) => setTimeout(r, delay));
-          delay *= 2;
-          continue;
-        }
-        const errText = await res.text();
-        throw new Error(`API 오류 (${res.status}): ${errText}`);
-      }
-      throw new Error('요청 재시도 한도를 초과했습니다.');
+    function clearImage() {
+      uploadedImageBase64 = null;
+      uploadedImageMimeType = null;
+      $('drawingPreview').src = '';
+      $('fileInput').value = '';
+      $('previewContainer').classList.add('hidden');
+      $('uploadPlaceholder').classList.remove('hidden');
+      $('aiStatusBox').classList.add('hidden');
+      $('aiSummaryText').textContent = '아직 판독된 도면이 없습니다. 이미지를 올리고 판독을 실행하거나 직접 치수를 입력하세요.';
     }
 
     async function analyzeDrawingWithGemini() {
-      const apiKeyInput = document.getElementById('geminiApiKey');
-      const apiKey = apiKeyInput.value.replace(/\s+/g, '');
-      apiKeyInput.value = apiKey;
-      updateApiBadge();
-
+      const apiKey = ($('geminiApiKey').value || '').trim();
       if (!apiKey) {
-        setAiStatus('상단에 Gemini API 키를 먼저 입력해 주세요.', 'error');
-        showToast('Gemini API 키를 입력해 주세요.', true);
+        showToast('상단에 Gemini API 키를 먼저 입력해주세요.', true);
+        return;
+      }
+      if (!uploadedImageBase64) {
+        showToast('먼저 도면 이미지를 업로드하거나 붙여넣어 주세요.', true);
         return;
       }
 
-      if (!uploadedBase64) {
-        setAiStatus('판독할 도면 이미지를 먼저 업로드해 주세요.', 'error');
-        showToast('도면 이미지를 먼저 올려주세요.', true);
-        return;
-      }
-
-      const btn = document.getElementById('btnAnalyzeImage');
+      const btn = $('btnAnalyzeImage');
+      const statusBox = $('aiStatusBox');
       btn.disabled = true;
-      btn.textContent = 'AI가 도면 치수 판독 중...';
-      setAiStatus('도면의 외곽 치수, 단공(원형 홀), 장공(슬롯 홀), 절곡·용접 정보를 분석하고 있습니다...', 'info');
+      btn.textContent = 'AI 도면 판독 중...';
+      statusBox.className = 'rounded-lg px-3 py-2 text-xs font-medium leading-relaxed border bg-blue-50 text-blue-800 border-blue-200 block';
+      statusBox.textContent = '도면 치수와 홀·절곡·용접 정보를 분석하고 있습니다...';
 
-      const systemPrompt =
-        '당신은 대한민국 판금·제관·레이저 가공 도면 판독 전문가입니다. ' +
-        '도면 이미지에서 치수(mm)와 홀(단공/장공), 절곡 횟수, 용접 길이를 최대한 정확하게 읽어 JSON으로만 응답하세요. ' +
-        '치수가 불명확한 항목은 0 또는 합리적 기본값으로 두고 memo에 판독 근거를 간결히 적으세요.';
-
-      const userPrompt =
-        '이 금속 가공 도면 이미지를 분석해 아래 JSON 스키마에 맞춰 값을 추출해 주세요.\n' +
-        '- shape: "rect" | "trapezoid" | "circle"\n' +
-        '- rectWidth, rectHeight (직사각형일 때 mm)\n' +
-        '- trapBase, trapH1, trapH2 (사다리꼴일 때 밑변, 좌높이, 우높이 mm)\n' +
-        '- circleDia (원형일 때 지름 mm)\n' +
-        '- holeRound1Count, holeRound1Dia (단공 #1 개수, Ø mm)\n' +
-        '- holeRound2Count, holeRound2Dia (단공 #2 개수, Ø mm)\n' +
-        '- holeSlot1Count, holeSlot1Width, holeSlot1Len (장공 #1 개수, 폭 mm, 길이 mm)\n' +
-        '- holeSlot2Count, holeSlot2Width, holeSlot2Len (장공 #2 개수, 폭 mm, 길이 mm)\n' +
-        '- bendCount (절곡 횟수)\n' +
-        '- weldLengthMm (용접 길이 mm)\n' +
-        '- thicknessMm (도면에 두께 표기가 있으면 숫자만, 없으면 0)\n' +
-        '- memo (판독 요약 문자열)';
-
-      const responseSchema = {
-        type: 'OBJECT',
-        properties: {
-          shape: { type: 'STRING' },
-          rectWidth: { type: 'NUMBER' },
-          rectHeight: { type: 'NUMBER' },
-          trapBase: { type: 'NUMBER' },
-          trapH1: { type: 'NUMBER' },
-          trapH2: { type: 'NUMBER' },
-          circleDia: { type: 'NUMBER' },
-          holeRound1Count: { type: 'NUMBER' },
-          holeRound1Dia: { type: 'NUMBER' },
-          holeRound2Count: { type: 'NUMBER' },
-          holeRound2Dia: { type: 'NUMBER' },
-          holeSlot1Count: { type: 'NUMBER' },
-          holeSlot1Width: { type: 'NUMBER' },
-          holeSlot1Len: { type: 'NUMBER' },
-          holeSlot2Count: { type: 'NUMBER' },
-          holeSlot2Width: { type: 'NUMBER' },
-          holeSlot2Len: { type: 'NUMBER' },
-          bendCount: { type: 'NUMBER' },
-          weldLengthMm: { type: 'NUMBER' },
-          thicknessMm: { type: 'NUMBER' },
-          memo: { type: 'STRING' }
-        },
-        required: ['shape', 'memo']
-      };
-
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: userPrompt },
-              {
-                inlineData: {
-                  mimeType: uploadedMimeType,
-                  data: uploadedBase64
-                }
-              }
-            ]
-          }
-        ],
-        systemInstruction: {
-          parts: [{ text: systemPrompt }]
-        },
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema
-        }
-      };
+      const prompt = `
+당신은 금속 판재·브라켓 도면 판독 전문가입니다. 첨부된 도면 이미지를 분석하여 아래 JSON 형식으로만 응답하세요(마크다운 코드블록 없이 순수 JSON만 반환).
+{
+  "material": "SS275" | "SS400" | "POSMAC" | "STS304" | null,
+  "thicknessMm": number | null,
+  "shape": "rect" | "trapezoid" | "circle" | "custom_area",
+  "rectWidth": number | null,
+  "rectHeight": number | null,
+  "trapBase": number | null,
+  "trapH1": number | null,
+  "trapH2": number | null,
+  "circleDia": number | null,
+  "customAreaMm2": number | null,
+  "roundHole1": {"count": number, "dia": number},
+  "roundHole2": {"count": number, "dia": number},
+  "slotHole1": {"count": number, "width": number, "length": number},
+  "slotHole2": {"count": number, "width": number, "length": number},
+  "bendCount": number,
+  "weldLengthMm": number,
+  "summary": "판독 근거 및 확인 필요한 사항 요약 (한국어 2~3문장)"
+}`;
 
       try {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetchWithRetry(apiUrl, payload);
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType: uploadedImageMimeType, data: uploadedImageBase64 } }
+                ]
+              }]
+            })
+          }
+        );
+
         const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          throw new Error('AI 응답에서 판독 텍스트를 찾지 못했습니다.');
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `API 요청 실패 (${res.status})`);
         }
+
+        const rawText = (data?.candidates?.[0]?.content?.parts || [])
+          .map((p) => p.text || '')
+          .join('')
+          .replace(/```json|```/gi, '')
+          .trim();
 
         const parsed = JSON.parse(rawText);
 
-        if (parsed.shape && ['rect', 'trapezoid', 'circle'].includes(parsed.shape)) {
-          document.getElementById('shapeSelect').value = parsed.shape;
-          updateShapeInputs();
+        if (parsed.material && $('materialSelect').querySelector(`option[value="${parsed.material}"]`)) {
+          $('materialSelect').value = parsed.material;
+        }
+        if (parsed.thicknessMm) {
+          const closest = THICKNESS_OPTIONS.reduce((prev, curr) =>
+            Math.abs(curr - parsed.thicknessMm) < Math.abs(prev - parsed.thicknessMm) ? curr : prev
+          );
+          $('thicknessSelect').value = closest;
+        }
+        if (parsed.shape && $('shapeSelect').querySelector(`option[value="${parsed.shape}"]`)) {
+          $('shapeSelect').value = parsed.shape;
+          toggleShapeInputs();
+        }
+        if (parsed.rectWidth) $('rectWidth').value = parsed.rectWidth;
+        if (parsed.rectHeight) $('rectHeight').value = parsed.rectHeight;
+        if (parsed.trapBase) $('trapBase').value = parsed.trapBase;
+        if (parsed.trapH1) $('trapH1').value = parsed.trapH1;
+        if (parsed.trapH2) $('trapH2').value = parsed.trapH2;
+        if (parsed.circleDia) $('circleDia').value = parsed.circleDia;
+        if (parsed.customAreaMm2) $('customAreaMm2').value = parsed.customAreaMm2;
+
+        if (parsed.roundHole1) {
+          $('holeRound1Count').value = parsed.roundHole1.count ?? 0;
+          if (parsed.roundHole1.dia) $('holeRound1Dia').value = parsed.roundHole1.dia;
+        }
+        if (parsed.roundHole2) {
+          $('holeRound2Count').value = parsed.roundHole2.count ?? 0;
+          if (parsed.roundHole2.dia) $('holeRound2Dia').value = parsed.roundHole2.dia;
+        }
+        if (parsed.slotHole1) {
+          $('holeSlot1Count').value = parsed.slotHole1.count ?? 0;
+          if (parsed.slotHole1.width) $('holeSlot1Width').value = parsed.slotHole1.width;
+          if (parsed.slotHole1.length) $('holeSlot1Len').value = parsed.slotHole1.length;
+        }
+        if (parsed.slotHole2) {
+          $('holeSlot2Count').value = parsed.slotHole2.count ?? 0;
+          if (parsed.slotHole2.width) $('holeSlot2Width').value = parsed.slotHole2.width;
+          if (parsed.slotHole2.length) $('holeSlot2Len').value = parsed.slotHole2.length;
         }
 
-        if (parsed.rectWidth > 0) document.getElementById('rectWidth').value = parsed.rectWidth;
-        if (parsed.rectHeight > 0) document.getElementById('rectHeight').value = parsed.rectHeight;
-        if (parsed.trapBase > 0) document.getElementById('trapBase').value = parsed.trapBase;
-        if (parsed.trapH1 > 0) document.getElementById('trapH1').value = parsed.trapH1;
-        if (parsed.trapH2 > 0) document.getElementById('trapH2').value = parsed.trapH2;
-        if (parsed.circleDia > 0) document.getElementById('circleDia').value = parsed.circleDia;
+        if (typeof parsed.bendCount === 'number') $('bendCount').value = parsed.bendCount;
+        if (typeof parsed.weldLengthMm === 'number') $('weldLengthMm').value = parsed.weldLengthMm;
 
-        document.getElementById('holeRound1Count').value = Math.max(0, Math.floor(parsed.holeRound1Count || 0));
-        document.getElementById('holeRound1Dia').value = Math.max(0, parsed.holeRound1Dia || 0);
-        document.getElementById('holeRound2Count').value = Math.max(0, Math.floor(parsed.holeRound2Count || 0));
-        document.getElementById('holeRound2Dia').value = Math.max(0, parsed.holeRound2Dia || 0);
-
-        document.getElementById('holeSlot1Count').value = Math.max(0, Math.floor(parsed.holeSlot1Count || 0));
-        document.getElementById('holeSlot1Width').value = Math.max(0, parsed.holeSlot1Width || 0);
-        document.getElementById('holeSlot1Len').value = Math.max(0, parsed.holeSlot1Len || 0);
-        document.getElementById('holeSlot2Count').value = Math.max(0, Math.floor(parsed.holeSlot2Count || 0));
-        document.getElementById('holeSlot2Width').value = Math.max(0, parsed.holeSlot2Width || 0);
-        document.getElementById('holeSlot2Len').value = Math.max(0, parsed.holeSlot2Len || 0);
-
-        document.getElementById('bendCount').value = Math.max(0, Math.floor(parsed.bendCount || 0));
-        document.getElementById('weldLengthMm').value = Math.max(0, parsed.weldLengthMm || 0);
-
-        if (parsed.thicknessMm > 0) {
-          populateThicknessSelect(parsed.thicknessMm);
-        }
-
-        document.getElementById('aiSummaryText').textContent = parsed.memo || '도면 치수가 입력칸에 반영되었습니다.';
-        setAiStatus('도면 판독 완료! 입력칸에 반영된 치수와 홀 개수를 한 번 더 확인해 주세요.', 'success');
-        recalculate();
+        $('aiSummaryText').textContent = parsed.summary || '치수 판독이 완료되었습니다. 입력값을 검토해 주세요.';
+        statusBox.className = 'rounded-lg px-3 py-2 text-xs font-medium leading-relaxed border bg-emerald-50 text-emerald-800 border-emerald-200 block';
+        statusBox.textContent = '도면 치수 반영 완료! 아래 입력값과 원가 결과를 확인하세요.';
+        calculateAll();
         showToast('AI 도면 판독이 완료되었습니다.');
       } catch (err) {
-        const msg = err && err.message ? err.message : '알 수 없는 오류가 발생했습니다.';
-        if (msg.includes('API_KEY_INVALID') || msg.includes('API key not valid')) {
-          setAiStatus('API 키가 유효하지 않습니다. Google AI Studio에서 발급한 키(AIza... 또는 AQ...)를 정확히 붙여넣어 주세요.', 'error');
-        } else {
-          setAiStatus(`판독 중 오류가 발생했습니다: ${msg}`, 'error');
-        }
+        statusBox.className = 'rounded-lg px-3 py-2 text-xs font-medium leading-relaxed border bg-rose-50 text-rose-800 border-rose-200 block';
+        statusBox.textContent = `판독 오류: ${err.message}`;
         showToast('도면 판독 중 오류가 발생했습니다.', true);
       } finally {
         btn.disabled = false;
@@ -1111,142 +991,95 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', function () {
-      // 저장된 API 키 불러오기
-      try {
-        const savedKey = localStorage.getItem(STORAGE_KEY_API);
-        if (savedKey) {
-          document.getElementById('geminiApiKey').value = savedKey.replace(/\s+/g, '');
-        }
-      } catch (e) {}
+    function copyQuoteSummary() {
+      calculateAll();
+      if (!lastQuoteSummaryText) return;
+      navigator.clipboard?.writeText(lastQuoteSummaryText).then(
+        () => showToast('견적 요약이 클립보드에 복사되었습니다.'),
+        () => showToast('복사에 실패했습니다. 브라우저 권한을 확인해 주세요.', true)
+      );
+    }
+
+    function bindEvents() {
+      const savedKey = localStorage.getItem(STORAGE_KEY_API) || '';
+      $('geminiApiKey').value = savedKey;
       updateApiBadge();
 
-      document.getElementById('geminiApiKey').addEventListener('input', function () {
+      $('geminiApiKey').addEventListener('input', (e) => {
+        localStorage.setItem(STORAGE_KEY_API, e.target.value.trim());
         updateApiBadge();
-        try {
-          localStorage.setItem(STORAGE_KEY_API, this.value.replace(/\s+/g, ''));
-        } catch (e) {}
       });
 
-      document.getElementById('btnToggleKey').addEventListener('click', function () {
-        const input = document.getElementById('geminiApiKey');
-        const isPass = input.type === 'password';
-        input.type = isPass ? 'text' : 'password';
-        this.textContent = isPass ? '숨김' : '표시';
+      $('btnToggleKey').addEventListener('click', () => {
+        const input = $('geminiApiKey');
+        const isPw = input.type === 'password';
+        input.type = isPw ? 'text' : 'password';
+        $('btnToggleKey').textContent = isPw ? '숨김' : '표시';
       });
 
-      // 두께 및 단가 초기화
-      populateThicknessSelect(10);
-      loadRatesFromStorage();
-      updateShapeInputs();
-
-      // 재질 변경 시 두께 목록 갱신
-      document.getElementById('materialSelect').addEventListener('change', function () {
-        populateThicknessSelect();
-        recalculate();
-      });
-
-      // 형상 변경 시 치수 입력창 전환
-      document.getElementById('shapeSelect').addEventListener('change', function () {
-        updateShapeInputs();
-        recalculate();
-      });
-
-      // 모든 입력 요소 변경 시 실시간 재계산
-      const calcIds = [
-        'thicknessSelect', 'lossRate', 'orderQty',
-        'rectWidth', 'rectHeight', 'trapBase', 'trapH1', 'trapH2', 'circleDia', 'customAreaMm2',
-        'holeRound1Count', 'holeRound1Dia', 'holeRound2Count', 'holeRound2Dia',
-        'holeSlot1Count', 'holeSlot1Width', 'holeSlot1Len', 'holeSlot2Count', 'holeSlot2Width', 'holeSlot2Len',
-        'bendCount', 'weldLengthMm', 'platingType'
-      ];
-      calcIds.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.addEventListener('input', recalculate);
-          el.addEventListener('change', recalculate);
-        }
-      });
-
-      // 단가 입력 변경 시 저장 및 재계산
-      Object.keys(DEFAULT_RATES).forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.addEventListener('input', function () {
-            saveRatesToStorage();
-            recalculate();
-          });
-        }
-      });
-
-      // 도면 업로드 이벤트
-      const dropZone = document.getElementById('dropZone');
-      const fileInput = document.getElementById('fileInput');
-
-      dropZone.addEventListener('click', function (e) {
+      $('dropZone').addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
-        fileInput.click();
+        $('fileInput').click();
+      });
+      $('btnChangeImage').addEventListener('click', () => $('fileInput').click());
+      $('btnClearImage').addEventListener('click', clearImage);
+      $('fileInput').addEventListener('change', (e) => {
+        if (e.target.files?.[0]) handleImageFile(e.target.files[0]);
       });
 
-      document.getElementById('btnChangeImage').addEventListener('click', function (e) {
-        e.stopPropagation();
-        fileInput.click();
+      ['dragenter', 'dragover'].forEach((evt) => {
+        $('dropZone').addEventListener(evt, (e) => {
+          e.preventDefault();
+          $('dropZone').classList.add('border-blue-500', 'bg-blue-50/50');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        $('dropZone').addEventListener(evt, (e) => {
+          e.preventDefault();
+          $('dropZone').classList.remove('border-blue-500', 'bg-blue-50/50');
+        });
+      });
+      $('dropZone').addEventListener('drop', (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleImageFile(file);
       });
 
-      document.getElementById('btnClearImage').addEventListener('click', function (e) {
-        e.stopPropagation();
-        clearImageFile();
-      });
-
-      fileInput.addEventListener('change', function () {
-        if (this.files && this.files[0]) {
-          handleImageFile(this.files[0]);
-        }
-      });
-
-      dropZone.addEventListener('dragover', function (e) {
-        e.preventDefault();
-        dropZone.classList.add('border-blue-500', 'bg-blue-50/40');
-      });
-
-      dropZone.addEventListener('dragleave', function () {
-        dropZone.classList.remove('border-blue-500', 'bg-blue-50/40');
-      });
-
-      dropZone.addEventListener('drop', function (e) {
-        e.preventDefault();
-        dropZone.classList.remove('border-blue-500', 'bg-blue-50/40');
-        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-          handleImageFile(e.dataTransfer.files[0]);
-        }
-      });
-
-      document.addEventListener('paste', function (e) {
-        const items = e.clipboardData && e.clipboardData.items;
-        if (!items) return;
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].type && items[i].type.startsWith('image/')) {
-            const file = items[i].getAsFile();
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData?.items || [];
+        for (const item of items) {
+          if (item.type && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
             if (file) {
               handleImageFile(file);
-              showToast('클립보드의 도면 이미지를 불러왔습니다.');
+              break;
             }
-            break;
           }
         }
       });
 
-      document.getElementById('btnAnalyzeImage').addEventListener('click', analyzeDrawingWithGemini);
+      $('btnAnalyzeImage').addEventListener('click', analyzeDrawingWithGemini);
+      $('shapeSelect').addEventListener('change', () => {
+        toggleShapeInputs();
+        calculateAll();
+      });
 
-      // 기본값 초기화 및 견적 복사 (PC & 모바일 버튼 연동)
-      document.getElementById('btnResetDefaults').addEventListener('click', resetDefaultRates);
-      document.getElementById('btnResetDefaultsMobile').addEventListener('click', resetDefaultRates);
-      document.getElementById('btnCopyQuote').addEventListener('click', copyQuoteSummary);
-      document.getElementById('btnCopyQuoteMobile').addEventListener('click', copyQuoteSummary);
+      document.querySelectorAll('input, select').forEach((el) => {
+        if (el.id === 'geminiApiKey' || el.id === 'fileInput') return;
+        el.addEventListener('input', calculateAll);
+        el.addEventListener('change', calculateAll);
+      });
 
-      // 초기 계산 실행
-      recalculate();
-    });
+      $('btnResetDefaults').addEventListener('click', resetRatesToDefault);
+      $('btnResetDefaultsMobile').addEventListener('click', resetRatesToDefault);
+      $('btnCopyQuote').addEventListener('click', copyQuoteSummary);
+      $('btnCopyQuoteMobile').addEventListener('click', copyQuoteSummary);
+    }
+
+    initThicknessSelect();
+    loadRates();
+    toggleShapeInputs();
+    bindEvents();
+    calculateAll();
   </script>
 </body>
 </html>
